@@ -243,3 +243,31 @@ TEST(TestHamming, test_hammings_ragged_code_size) {
         EXPECT_EQ(dis, expected) << "code_size = " << code_size;
     }
 }
+
+// A code and its bitwise complement differ in every bit. The NEON kernels for
+// 256-bit codes added the per-byte popcounts in 8-bit lanes, so the distance
+// 256 wrapped around to 0.
+TEST(TestHamming, test_hamming_complement_codes) {
+    std::mt19937_64 rng(123);
+    std::vector<uint64_t> a(8), b(8);
+    for (size_t i = 0; i < a.size(); i++) {
+        a[i] = rng();
+        b[i] = ~a[i];
+    }
+    EXPECT_EQ(faiss::hamming<128>(a.data(), b.data()), 128);
+    EXPECT_EQ(faiss::hamming<256>(a.data(), b.data()), 256);
+    EXPECT_EQ(faiss::hamming<512>(a.data(), b.data()), 512);
+    EXPECT_EQ(faiss::hamming(a.data(), b.data(), 4), 256);
+    EXPECT_EQ(faiss::hamming(a.data(), b.data(), 7), 448);
+
+    // code sizes 32 and 64 bytes use the HammingComputer32 / 64 kernels
+    const uint8_t* a8 = reinterpret_cast<const uint8_t*>(a.data());
+    const uint8_t* b8 = reinterpret_cast<const uint8_t*>(b.data());
+    for (size_t code_size : {32, 64}) {
+        std::vector<faiss::idx_t> ids(1);
+        std::vector<int> dis(1);
+        faiss::int_maxheap_array_t res = {1, 1, ids.data(), dis.data()};
+        faiss::hammings_knn(&res, a8, b8, 1, code_size, true);
+        EXPECT_EQ(dis[0], 8 * int(code_size)) << "code_size = " << code_size;
+    }
+}
