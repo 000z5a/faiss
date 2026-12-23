@@ -46,6 +46,13 @@ class TestClone(unittest.TestCase):
     def test_PCA(self):
         self.do_test_clone("PCA8,Flat")
 
+    def test_IVFSpectralHash(self):
+        index = faiss.index_factory(32, "IVF8,PCAR16,SH")
+        index2 = faiss.clone_index(index)
+        # each index deletes its own VectorTransform
+        self.assertNotEqual(int(index.vt.this), int(index2.vt.this))
+        self.do_test_clone("IVF8,PCAR16,SH")
+
     def test_IDMap(self):
         self.do_test_clone("IVF16,Flat,IDMap", with_ids=True)
 
